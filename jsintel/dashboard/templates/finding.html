@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finding — JSIntel</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="container">
+            <div class="header-left">
+                <a href="/" class="header-logo">
+                    <div class="logo-icon">JS</div>
+                    <h1>JSIntel</h1>
+                </a>
+            </div>
+            <nav class="header-nav">
+                <a href="/">Dashboard</a>
+                {% if finding.scan_id %}
+                <a href="/scan/{{ finding.scan_id }}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                    Back to Scan
+                </a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <div class="container page-content">
+
+        <div class="two-col">
+            <!-- Main Content -->
+            <div>
+                <!-- Finding Header -->
+                <div class="card">
+                    <div class="finding-header">
+                        <div style="flex: 1;">
+                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                                <span class="risk-badge {{ finding.risk_label.value }}">
+                                    {{ finding.risk_label.value }} — {{ finding.risk_score }}/10
+                                </span>
+                                <span class="category-tag">{{ finding.category.value.replace('_', ' ') }}</span>
+                            </div>
+                            <div class="finding-value">{{ finding.value }}</div>
+                        </div>
+                        <button class="copy-btn" data-copy="{{ finding.value }}">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                            Copy
+                        </button>
+                    </div>
+
+                    <!-- Tabs -->
+                    <div class="tabs" data-group="detail">
+                        <div class="tab active" data-group="detail" data-target="tab-context">Code Context</div>
+                        <div class="tab" data-group="detail" data-target="tab-details">Details</div>
+                    </div>
+
+                    <!-- Context Tab -->
+                    <div class="tab-content active" data-group="detail" id="tab-context">
+                        {% if finding.context %}
+                        <div class="code-context">{{ finding.context }}</div>
+                        {% else %}
+                        <p style="color: var(--text-muted); font-size: 13px;">No code context available for this
+                            finding.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Details Tab -->
+                    <div class="tab-content" data-group="detail" id="tab-details">
+                        <div class="finding-meta" style="margin-top: 12px;">
+                            <div class="meta-item">
+                                <span class="meta-label">Detector</span>
+                                <span class="meta-value" style="font-family: var(--font-mono);">{{ finding.detector
+                                    }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Line Number</span>
+                                <span class="meta-value" style="font-family: var(--font-mono);">{{ finding.line_number
+                                    or 'N/A' }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Risk Score</span>
+                                <span class="meta-value" style="font-family: var(--font-mono); font-weight: 700;">{{
+                                    finding.risk_score }} / 10</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Detected At</span>
+                                <span class="meta-value">{{ finding.created_at[:19] }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Finding ID</span>
+                                <span class="meta-value" style="font-family: var(--font-mono); font-size: 11px;">{{
+                                    finding.id }}</span>
+                            </div>
+                            {% if finding.scan_id %}
+                            <div class="meta-item">
+                                <span class="meta-label">Scan ID</span>
+                                <span class="meta-value"><a href="/scan/{{ finding.scan_id }}"
+                                        style="font-family: var(--font-mono); font-size: 11px;">{{ finding.scan_id[:12]
+                                        }}...</a></span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div>
+                <!-- Source -->
+                <div class="card">
+                    <h3 class="card-title" style="font-size: 13px;">Source File</h3>
+                    <div style="margin-top: 10px;">
+                        {% if finding.source_url %}
+                        <div
+                            style="font-family: var(--font-mono); font-size: 11px; word-break: break-all; color: var(--text-secondary); margin-bottom: 8px;">
+                            {{ finding.source_url }}
+                        </div>
+                        <button class="copy-btn" data-copy="{{ finding.source_url }}" style="width: 100%;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                            Copy URL
+                        </button>
+                        {% else %}
+                        <p style="color: var(--text-muted); font-size: 13px;">No source URL.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Suggestion -->
+                {% if finding.suggestion %}
+                <div class="card">
+                    <div class="suggestion-box" style="margin-top: 0;">
+                        <div class="label">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="16" x2="12" y2="12" />
+                                <line x1="12" y1="8" x2="12.01" y2="8" />
+                            </svg>
+                            Manual Test Suggestion
+                        </div>
+                        <div class="text">{{ finding.suggestion }}</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Risk Explanation -->
+                <div class="card">
+                    <h3 class="card-title" style="font-size: 13px;">Risk Assessment</h3>
+                    <div style="margin-top: 10px;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                            <span class="risk-badge {{ finding.risk_label.value }}"
+                                style="font-size: 14px; padding: 6px 14px;">
+                                {{ finding.risk_score }}
+                            </span>
+                            <span
+                                style="font-size: 14px; font-weight: 700; color: var(--risk-{{ finding.risk_label.value }});">
+                                {{ finding.risk_label.value | upper }}
+                            </span>
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
+                            {% if finding.risk_score >= 9 %}
+                            This is a <strong style="color: var(--risk-critical);">critical</strong> finding. It should
+                            be investigated immediately. This type of exposure can lead to direct account compromise,
+                            data exfiltration, or unauthorized access.
+                            {% elif finding.risk_score >= 7 %}
+                            This is a <strong style="color: var(--risk-high);">high-risk</strong> finding. It reveals
+                            sensitive information or dangerous functionality that could be exploited with moderate
+                            effort.
+                            {% elif finding.risk_score >= 4 %}
+                            This is a <strong style="color: var(--risk-medium);">medium-risk</strong> finding. It may
+                            expose internal details or functionality worth investigating further.
+                            {% elif finding.risk_score >= 2 %}
+                            This is a <strong style="color: var(--risk-low);">low-risk</strong> finding. Likely not
+                            directly exploitable but may reveal architectural information.
+                            {% else %}
+                            This is an <strong style="color: var(--risk-info);">informational</strong> finding. Limited
+                            direct security impact but may be useful for understanding the application.
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>

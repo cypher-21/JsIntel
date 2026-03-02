@@ -1,0 +1,250 @@
+Metadata-Version: 2.4
+Name: jsintel
+Version: 1.0.0
+Summary: A local JavaScript Intelligence Engine for bug hunting and penetration testing
+Author: jsintel
+License: MIT
+Keywords: javascript,security,bug-bounty,recon,penetration-testing
+Classifier: Development Status :: 4 - Beta
+Classifier: Environment :: Console
+Classifier: Intended Audience :: Developers
+Classifier: Topic :: Security
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: typer[all]>=0.9.0
+Requires-Dist: rich>=13.0.0
+Requires-Dist: httpx>=0.25.0
+Requires-Dist: fastapi>=0.104.0
+Requires-Dist: uvicorn[standard]>=0.24.0
+Requires-Dist: jsbeautifier>=1.14.0
+Requires-Dist: pydantic>=2.0.0
+Requires-Dist: jinja2>=3.1.0
+Requires-Dist: aiofiles>=23.0.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7.0.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.21.0; extra == "dev"
+
+# JSIntel — JavaScript Intelligence Engine
+
+> A local, CLI-first JavaScript Intelligence Engine for bug hunters and penetration testers.
+
+**Not a scanner. Not a SaaS product. Not an AI bug finder.**
+A local recon brain that analyzes JavaScript deeply and tells you where to look.
+
+---
+
+## What It Does
+
+Give it JS URLs → it extracts and organizes attack surface:
+
+| Category | What It Finds |
+|---|---|
+| **Endpoints** | API routes, admin panels, internal URLs, staging/dev endpoints |
+| **Secrets** | AWS keys, API tokens, JWTs, Stripe keys, passwords, DB connection strings |
+| **Dangerous Sinks** | eval(), innerHTML, document.write(), prototype pollution |
+| **Keywords** | Admin references, role checks, business logic hints, CORS config |
+| **GraphQL** | Endpoints, queries, mutations, introspection references |
+| **WebSocket** | ws:// URLs, Socket.io, WebSocket constructors |
+| **Debug Info** | Debug flags, source maps, .env references, TODO/FIXME comments |
+
+Each finding includes:
+- **Risk Score** (1-10) with intelligent scoring
+- **Manual Test Suggestion** (what to test and why)
+- **Code Context** (surrounding lines for quick review)
+
+---
+
+## Installation
+
+```bash
+cd jsintel
+pip install -e ".[dev]"
+```
+
+## Quick Start
+
+### Scan a URL
+```bash
+jsintel scan https://example.com/app.js
+```
+
+### Scan from file
+```bash
+jsintel scan --file urls.txt
+```
+
+### Pipeline from gau/wayback
+```bash
+echo "https://example.com/app.js" | jsintel scan --stdin
+gau example.com | grep "\.js$" | jsintel scan --stdin
+```
+
+### Filter by risk
+```bash
+jsintel scan https://example.com/app.js --risk-min 7
+```
+
+### Output as JSON
+```bash
+jsintel scan https://example.com/app.js --format json
+```
+
+### Export findings
+```bash
+jsintel export --output findings.json --format json
+jsintel export --output findings.csv --format csv
+```
+
+### View stats
+```bash
+jsintel stats
+```
+
+### Launch dashboard
+```bash
+jsintel dashboard
+# Opens at http://127.0.0.1:8337
+```
+
+---
+
+## CLI Commands
+
+| Command | Description |
+|---|---|
+| `scan <urls>` | Scan JS URLs for intelligence |
+| `findings` | Query stored findings with filters |
+| `export` | Export findings to JSON/CSV |
+| `stats` | Show aggregate statistics |
+| `dashboard` | Launch local web dashboard |
+| `clear` | Delete all stored data |
+
+### Common Options
+
+| Flag | Description |
+|---|---|
+| `--format`, `-o` | Output format: `table`, `json`, `csv` |
+| `--risk-min`, `-r` | Minimum risk score to display (1-10) |
+| `--file`, `-f` | Read URLs from file |
+| `--stdin`, `-s` | Read URLs from stdin |
+| `--concurrency`, `-c` | Max concurrent downloads (default: 10) |
+| `--timeout`, `-t` | HTTP timeout per request (default: 30s) |
+
+### Exit Codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success, no high-risk findings |
+| `1` | Error (network, config, etc.) |
+| `2` | High or critical findings detected (useful for CI/CD) |
+
+---
+
+## Dashboard
+
+Launch with `jsintel dashboard` — a dark-themed local web interface:
+
+- **Overview**: Scan history, stat cards, category breakdown
+- **Scan Detail**: Filterable findings table with risk/category selects
+- **Finding Detail**: Full code context with highlighted lines, manual test suggestions
+- **New Scan**: Trigger scans directly from the browser
+
+Runs on `127.0.0.1:8337` only — fully local, no external access.
+
+---
+
+## Detection Engine
+
+### 7 Built-in Detectors
+
+1. **Endpoints** — API paths, full URLs, route definitions, fetch/axios calls
+2. **Secrets** — 18 known patterns (AWS, Google, GitHub, Stripe, JWT, etc.) + entropy analysis
+3. **Dangerous Sinks** — 20 DOM patterns (eval, innerHTML, postMessage, prototype pollution)
+4. **Keywords** — Admin references, business logic, feature flags, CORS config
+5. **GraphQL** — Endpoints, introspection, named queries/mutations
+6. **WebSocket** — ws:// URLs, WebSocket constructors, Socket.io
+7. **Debug** — Debug flags, source maps, .env references, dev comments
+
+### Risk Scoring
+
+Findings are scored 1-10 based on:
+- Detector base risk (secrets > sinks > endpoints)
+- Context keyword boosting (admin, production, password → higher risk)
+- Context dampening (test, demo, example → lower risk)
+
+| Level | Score | Color |
+|---|---|---|
+| Critical | 9-10 | Red |
+| High | 7-8 | Orange |
+| Medium | 4-6 | Yellow |
+| Low | 2-3 | Cyan |
+| Info | 1 | Gray |
+
+---
+
+## Configuration
+
+Settings via environment variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `JSINTEL_DATA_DIR` | `~/.jsintel/` | Data directory |
+| `JSINTEL_CONCURRENCY` | `10` | Max concurrent downloads |
+| `JSINTEL_TIMEOUT` | `30` | HTTP timeout (seconds) |
+| `JSINTEL_ENTROPY_THRESHOLD` | `4.5` | Shannon entropy threshold |
+| `JSINTEL_DASHBOARD_PORT` | `8337` | Dashboard port |
+
+---
+
+## Testing
+
+```bash
+pip install -e ".[dev]"
+pytest tests/ -v
+```
+
+---
+
+## Project Structure
+
+```
+jsintel/
+├── cli.py              # CLI entry point
+├── core/
+│   ├── config.py       # Settings
+│   ├── downloader.py   # Async HTTP downloads
+│   ├── models.py       # Pydantic data models
+│   ├── normalizer.py   # JS beautification
+│   └── scanner.py      # Scan orchestrator
+├── db/
+│   ├── database.py     # SQLite schema & connection
+│   └── queries.py      # CRUD operations
+├── detectors/
+│   ├── base.py         # Plugin interface
+│   ├── endpoints.py    # API endpoint extraction
+│   ├── secrets.py      # Token/key detection
+│   ├── sinks.py        # DOM sink detection
+│   ├── keywords.py     # Keyword detection
+│   ├── graphql.py      # GraphQL detection
+│   ├── websocket.py    # WebSocket detection
+│   ├── debug.py        # Debug/env detection
+│   └── scoring.py      # Risk scoring
+├── utils/
+│   ├── entropy.py      # Shannon entropy
+│   ├── dedup.py        # Deduplication
+│   └── formatters.py   # Output formatting
+└── dashboard/
+    ├── app.py          # FastAPI app
+    ├── routes.py       # API routes
+    ├── static/         # CSS & JS
+    └── templates/      # Jinja2 HTML
+```
+
+---
+
+## License
+
+MIT

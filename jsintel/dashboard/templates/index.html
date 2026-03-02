@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSIntel — Dashboard</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+  <header class="header">
+    <div class="container">
+      <div class="header-left">
+        <a href="/" class="header-logo">
+          <div class="logo-icon">JS</div>
+          <h1>JSIntel</h1>
+        </a>
+      </div>
+      <nav class="header-nav">
+        <a href="/" class="active">Dashboard</a>
+        <a href="/api/export/json" class="btn btn-ghost btn-sm" download>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          JSON
+        </a>
+        <a href="/api/export/csv" class="btn btn-ghost btn-sm" download>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          CSV
+        </a>
+        <button class="btn btn-danger btn-sm" id="clear-all-btn" title="Clear all data">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </svg>
+          Clear All
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container page-content">
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Scans</div>
+        <div class="stat-value">{{ stats.total_scans }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">JS Files</div>
+        <div class="stat-value green">{{ stats.total_js_files }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Findings</div>
+        <div class="stat-value">{{ stats.total_findings }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Critical</div>
+        <div class="stat-value critical">{{ stats.by_risk.get('critical', 0) }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High</div>
+        <div class="stat-value high">{{ stats.by_risk.get('high', 0) }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Medium</div>
+        <div class="stat-value medium">{{ stats.by_risk.get('medium', 0) }}</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    {% if stats.total_findings > 0 %}
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Risk Distribution</div>
+        <div class="bar-chart">
+          {% set max_risk = [stats.by_risk.get('critical', 0), stats.by_risk.get('high', 0), stats.by_risk.get('medium',
+          0), stats.by_risk.get('low', 0), stats.by_risk.get('info', 0)] | max %}
+          {% for level in ['critical', 'high', 'medium', 'low', 'info'] %}
+          <div class="bar-row">
+            <span class="bar-label" style="color: var(--risk-{{ level }});">{{ level }}</span>
+            <div class="bar-track">
+              <div class="bar-fill {{ level }}"
+                data-width="{{ ((stats.by_risk.get(level, 0) / (max_risk or 1)) * 100) | int }}">
+                {{ stats.by_risk.get(level, 0) }}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Categories</div>
+        <div class="cat-pills">
+          {% for cat, count in stats.by_category.items() %}
+          <div class="cat-pill">
+            <span>{{ cat.replace('_', ' ').title() }}</span>
+            <span class="count">{{ count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- New Scan -->
+    <div class="scan-section">
+      <div class="scan-card">
+        <h3>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          Scan URLs
+        </h3>
+        <form id="scan-form" class="scan-form">
+          <textarea id="url-textarea"
+            placeholder="Paste JS URLs here (one per line)...&#10;https://example.com/app.js&#10;https://cdn.example.com/main.min.js"></textarea>
+          <div class="scan-form-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="clear-urls-btn" title="Clear URLs">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+              Clear
+            </button>
+            <button type="submit" class="btn btn-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              Scan URLs
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="scan-card">
+        <h3>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          Upload TXT File
+        </h3>
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="upload-input" accept=".txt">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <div class="label">Drop a .txt file here or click to browse</div>
+          <div class="sublabel">One URL per line &bull; Supports 3000+ URLs &bull; Comments (#) ignored</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scan Progress -->
+    <div id="scan-progress" class="scan-progress">
+      <div class="progress-bar">
+        <div class="progress-fill"></div>
+      </div>
+      <div class="progress-text">Preparing scan...</div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="section-header">
+      <h2 class="section-title">Recent Scans</h2>
+    </div>
+
+    {% if scans %}
+    <div class="table-wrapper" style="margin-bottom: 28px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Scan ID</th>
+            <th>Status</th>
+            <th>URLs</th>
+            <th>Processed</th>
+            <th>Findings</th>
+            <th>Created</th>
+            <th style="width: 50px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scan in scans %}
+          <tr data-href="/scan/{{ scan.id }}">
+            <td><a href="/scan/{{ scan.id }}">{{ scan.id[:8] }}...</a></td>
+            <td>
+              <span class="status-badge {{ scan.status.value }}">
+                {% if scan.status.value == 'running' %}<span class="pulse"></span>{% endif %}
+                {{ scan.status.value | capitalize }}
+              </span>
+            </td>
+            <td style="font-family: var(--font-mono);">{{ scan.total_urls }}</td>
+            <td style="font-family: var(--font-mono);">{{ scan.processed_urls }}</td>
+            <td>
+              {% if scan.finding_count > 0 %}
+              <span style="color: var(--accent-cyan); font-weight: 700; font-family: var(--font-mono);">{{
+                scan.finding_count }}</span>
+              {% else %}
+              <span style="color: var(--text-muted);">0</span>
+              {% endif %}
+            </td>
+            <td style="color: var(--text-muted); font-size: 12px; font-family: var(--font-mono);">{{
+              scan.created_at[:19] }}</td>
+            <td>
+              <button class="btn-icon delete-scan-btn" data-scan-id="{{ scan.id }}" title="Delete scan">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--risk-critical)"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <h3>No scans yet</h3>
+      <p>Paste JS URLs above or upload a .txt file to start scanning.</p>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+
+</html>

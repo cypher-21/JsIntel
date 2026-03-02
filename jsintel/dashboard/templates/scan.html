@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan {{ scan.id[:8] }} — JSIntel</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="container">
+            <div class="header-left">
+                <a href="/" class="header-logo">
+                    <div class="logo-icon">JS</div>
+                    <h1>JSIntel</h1>
+                </a>
+            </div>
+            <nav class="header-nav">
+                <a href="/">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                    Dashboard
+                </a>
+                <a href="/api/export/json?scan_id={{ scan.id }}" class="btn btn-ghost btn-sm" download>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    JSON
+                </a>
+                <a href="/api/export/csv?scan_id={{ scan.id }}" class="btn btn-ghost btn-sm" download>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    CSV
+                </a>
+                <button class="btn btn-danger btn-sm delete-scan-btn" data-scan-id="{{ scan.id }}" data-redirect="true"
+                    title="Delete this scan">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                    Delete
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container page-content">
+
+        <!-- Scan Info Card -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Scan Report</h2>
+                <span class="status-badge {{ scan.status.value }}">
+                    {% if scan.status.value == 'running' %}<span class="pulse"></span>{% endif %}
+                    {{ scan.status.value | capitalize }}
+                </span>
+            </div>
+
+            <div class="finding-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Scan ID</span>
+                    <span class="meta-value" style="font-family: var(--font-mono); font-size: 12px;">{{ scan.id
+                        }}</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">URLs Scanned</span>
+                    <span class="meta-value" style="font-family: var(--font-mono);">{{ scan.processed_urls }} / {{
+                        scan.total_urls }}</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Total Findings</span>
+                    <span class="meta-value"
+                        style="font-family: var(--font-mono); color: var(--accent-cyan); font-weight: 700;">{{
+                        scan.finding_count }}</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Started</span>
+                    <span class="meta-value">{{ scan.created_at[:19] }}</span>
+                </div>
+                {% if scan.completed_at %}
+                <div class="meta-item">
+                    <span class="meta-label">Completed</span>
+                    <span class="meta-value">{{ scan.completed_at[:19] }}</span>
+                </div>
+                {% endif %}
+                {% if scan.error_message %}
+                <div class="meta-item" style="grid-column: span 2;">
+                    <span class="meta-label" style="color: var(--risk-critical);">Error</span>
+                    <span class="meta-value" style="color: var(--risk-critical);">{{ scan.error_message }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        {% if findings %}
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-title">Risk Distribution</div>
+                <div class="bar-chart">
+                    {% set max_val = [risk_counts.get('critical', 0), risk_counts.get('high', 0),
+                    risk_counts.get('medium', 0), risk_counts.get('low', 0), risk_counts.get('info', 0)] | max %}
+                    {% for level in ['critical', 'high', 'medium', 'low', 'info'] %}
+                    <div class="bar-row">
+                        <span class="bar-label" style="color: var(--risk-{{ level }});">{{ level }}</span>
+                        <div class="bar-track">
+                            <div class="bar-fill {{ level }}"
+                                data-width="{{ ((risk_counts.get(level, 0) / (max_val or 1)) * 100) | int }}">
+                                {{ risk_counts.get(level, 0) }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Finding Categories</div>
+                <div class="cat-pills">
+                    {% for cat, count in cat_counts.items() %}
+                    <div class="cat-pill">
+                        <span>{{ cat.replace('_', ' ').title() }}</span>
+                        <span class="count">{{ count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Attack Surface by Source -->
+        {% if source_groups %}
+        <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header">
+                <h3 class="card-title">Attack Surface by Source</h3>
+                <span style="font-size: 12px; color: var(--text-muted);">{{ source_groups|length }} file(s)</span>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Source File</th>
+                            <th>Findings</th>
+                            <th>Critical</th>
+                            <th>High</th>
+                            <th>Categories</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for group in source_groups %}
+                        <tr>
+                            <td>
+                                <div class="truncate"
+                                    style="max-width: 400px; font-family: var(--font-mono); font-size: 11px;"
+                                    title="{{ group.url }}">
+                                    {{ group.url }}
+                                </div>
+                            </td>
+                            <td>
+                                <span style="font-family: var(--font-mono); font-weight: 700;">{{ group.count }}</span>
+                            </td>
+                            <td>
+                                {% if group.critical > 0 %}
+                                <span class="risk-badge critical">{{ group.critical }}</span>
+                                {% else %}
+                                <span style="color: var(--text-muted);">0</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if group.high > 0 %}
+                                <span class="risk-badge high">{{ group.high }}</span>
+                                {% else %}
+                                <span style="color: var(--text-muted);">0</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% for cat in group.categories %}
+                                <span class="category-tag">{{ cat.replace('_', ' ') }}</span>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Scanned URLs -->
+        {% if scan.urls %}
+        <div class="card" style="margin-bottom: 18px;">
+            <details>
+                <summary class="collapsible-summary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                    </svg>
+                    Scanned URLs ({{ scan.urls|length }})
+                </summary>
+                <div
+                    style="margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); max-height: 200px; overflow-y: auto;">
+                    {% for url in scan.urls %}
+                    <div style="padding: 2px 0; word-break: break-all;">{{ url }}</div>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+        {% endif %}
+
+        <!-- JS Files Analyzed -->
+        {% if js_files %}
+        <div class="card" style="margin-bottom: 18px;">
+            <details>
+                <summary class="collapsible-summary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                        <polyline points="13 2 13 9 20 9" />
+                    </svg>
+                    JS Files Analyzed ({{ js_files|length }})
+                </summary>
+                <div style="margin-top: 10px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>URL</th>
+                                <th>Size</th>
+                                <th>Hash</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for jf in js_files %}
+                            <tr>
+                                <td style="word-break: break-all; font-size: 12px;">{{ jf.url }}</td>
+                                <td style="font-family: var(--font-mono); font-size: 12px;">{{ (jf.size / 1024) |
+                                    round(1) }} KB</td>
+                                <td style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">{{
+                                    jf.content_hash[:12] }}...</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+        {% endif %}
+
+        <!-- Findings -->
+        {% if findings %}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Findings</h2>
+            </div>
+
+            <!-- Filters -->
+            <div class="filters-bar">
+                <div class="search-wrapper">
+                    <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                        stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input type="search" id="search-input" class="search-input" placeholder="Search findings...">
+                    <button type="button" class="search-clear-btn" id="search-clear" title="Clear search"
+                        style="display:none;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                    </button>
+                </div>
+                <select class="filter-select" id="filter-category">
+                    <option value="">All Categories</option>
+                    {% for cat in cat_counts.keys() %}
+                    <option value="{{ cat }}">{{ cat.replace('_', ' ').title() }}</option>
+                    {% endfor %}
+                </select>
+                <select class="filter-select" id="filter-risk">
+                    <option value="">All Risk</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                    <option value="info">Info</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-sm" id="clear-filters-btn" title="Reset all filters">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                    Reset
+                </button>
+                <span id="filter-count" class="filter-count"></span>
+            </div>
+
+            <!-- Table -->
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Risk</th>
+                            <th style="width: 120px;">Category</th>
+                            <th>Value</th>
+                            <th style="width: 200px;">Source</th>
+                            <th style="width: 60px;">Line</th>
+                            <th>Suggestion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in findings %}
+                        {% if not f.is_duplicate %}
+                        <tr data-href="/finding/{{ f.id }}">
+                            <td data-risk="{{ f.risk_label.value }}">
+                                <span class="risk-badge {{ f.risk_label.value }}">{{ f.risk_label.value }}</span>
+                            </td>
+                            <td data-category="{{ f.category.value }}">
+                                <span class="category-tag">{{ f.category.value.replace('_', ' ') }}</span>
+                            </td>
+                            <td>
+                                <a href="/finding/{{ f.id }}" class="truncate" title="{{ f.value }}"
+                                    style="display: block;">
+                                    {{ f.value[:65] }}{% if f.value|length > 65 %}...{% endif %}
+                                </a>
+                            </td>
+                            <td style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">
+                                {{ f.source_url.split('/')[-1][:30] if f.source_url else '—' }}
+                            </td>
+                            <td style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">
+                                {{ f.line_number or '—' }}
+                            </td>
+                            <td style="font-size: 12px; color: var(--text-secondary);">
+                                {{ f.suggestion[:50] }}{% if f.suggestion|length > 50 %}...{% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+            </svg>
+            <h3>No findings</h3>
+            <p>This scan did not produce any findings.</p>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>
