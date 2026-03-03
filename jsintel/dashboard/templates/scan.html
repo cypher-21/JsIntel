@@ -45,6 +45,8 @@
                     </svg>
                     CSV
                 </a>
+                <a href="/api/export/sarif?scan_id={{ scan.id }}" class="btn btn-ghost btn-sm" download>SARIF</a>
+                <a href="/api/export/markdown?scan_id={{ scan.id }}" class="btn btn-ghost btn-sm" download>Report</a>
                 <button class="btn btn-danger btn-sm delete-scan-btn" data-scan-id="{{ scan.id }}" data-redirect="true"
                     title="Delete this scan">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -54,6 +56,7 @@
                     </svg>
                     Delete
                 </button>
+                <button class="theme-toggle" id="theme-toggle" title="Toggle light/dark theme">☀️</button>
             </nav>
         </div>
     </header>
@@ -116,7 +119,7 @@
                     risk_counts.get('medium', 0), risk_counts.get('low', 0), risk_counts.get('info', 0)] | max %}
                     {% for level in ['critical', 'high', 'medium', 'low', 'info'] %}
                     <div class="bar-row">
-                        <span class="bar-label" style="color: var(--risk-{{ level }});">{{ level }}</span>
+                        <span class="bar-label {{ level }}">{{ level }}</span>
                         <div class="bar-track">
                             <div class="bar-fill {{ level }}"
                                 data-width="{{ ((risk_counts.get(level, 0) / (max_val or 1)) * 100) | int }}">
@@ -146,27 +149,36 @@
         <div class="card" style="margin-bottom: 18px;">
             <div class="card-header">
                 <h3 class="card-title">Attack Surface by Source</h3>
-                <span style="font-size: 12px; color: var(--text-muted);">{{ source_groups|length }} file(s)</span>
+                <span style="font-size: 12px; color: var(--text-muted);">{{ source_groups|length }} file(s) — click a
+                    row to filter findings</span>
             </div>
-            <div class="table-wrapper">
-                <table class="data-table">
+            <div class="attack-surface-scroll">
+                <table class="data-table" id="attack-surface-table">
                     <thead>
                         <tr>
                             <th>Source File</th>
-                            <th>Findings</th>
-                            <th>Critical</th>
-                            <th>High</th>
+                            <th style="width: 80px;">Findings</th>
+                            <th style="width: 70px;">Critical</th>
+                            <th style="width: 60px;">High</th>
                             <th>Categories</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for group in source_groups %}
-                        <tr>
+                        <tr class="source-row" data-source-filter="{{ group.url }}" style="cursor: pointer;"
+                            title="Click to filter findings from this file">
                             <td>
-                                <div class="truncate"
-                                    style="max-width: 400px; font-family: var(--font-mono); font-size: 11px;"
-                                    title="{{ group.url }}">
-                                    {{ group.url }}
+                                <div class="source-url-cell">
+                                    <span class="source-url-text" title="{{ group.url }}">{{ group.url }}</span>
+                                    <button class="copy-value-btn" data-copy="{{ group.url }}" title="Copy URL"
+                                        onclick="event.stopPropagation();">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                        </svg>
+                                    </button>
                                 </div>
                             </td>
                             <td>
@@ -266,6 +278,23 @@
                 <h2 class="card-title">Findings</h2>
             </div>
 
+            <!-- Source Filter Indicator -->
+            <div id="source-filter-bar" class="source-filter-bar" style="display: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+                <span>Filtered by source: <strong id="source-filter-name"></strong></span>
+                <button type="button" class="btn btn-ghost btn-sm" id="clear-source-filter" title="Clear source filter">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                    Clear
+                </button>
+            </div>
+
             <!-- Filters -->
             <div class="filters-bar">
                 <div class="search-wrapper">
@@ -310,8 +339,8 @@
             </div>
 
             <!-- Table -->
-            <div class="table-wrapper">
-                <table class="data-table">
+            <div class="findings-table-scroll">
+                <table class="data-table" id="findings-table">
                     <thead>
                         <tr>
                             <th style="width: 80px;">Risk</th>
@@ -325,7 +354,7 @@
                     <tbody>
                         {% for f in findings %}
                         {% if not f.is_duplicate %}
-                        <tr data-href="/finding/{{ f.id }}">
+                        <tr data-href="/finding/{{ f.id }}" data-source="{{ f.source_url }}">
                             <td data-risk="{{ f.risk_label.value }}">
                                 <span class="risk-badge {{ f.risk_label.value }}">{{ f.risk_label.value }}</span>
                             </td>
@@ -333,10 +362,20 @@
                                 <span class="category-tag">{{ f.category.value.replace('_', ' ') }}</span>
                             </td>
                             <td>
-                                <a href="/finding/{{ f.id }}" class="truncate" title="{{ f.value }}"
-                                    style="display: block;">
-                                    {{ f.value[:65] }}{% if f.value|length > 65 %}...{% endif %}
-                                </a>
+                                <div class="finding-value-cell">
+                                    <a href="/finding/{{ f.id }}" title="{{ f.value }}">
+                                        {{ f.value[:80] }}{% if f.value|length > 80 %}...{% endif %}
+                                    </a>
+                                    <button class="copy-value-btn" data-copy="{{ f.value }}" title="Copy value"
+                                        onclick="event.stopPropagation();">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </td>
                             <td style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">
                                 {{ f.source_url.split('/')[-1][:30] if f.source_url else '—' }}
@@ -345,7 +384,7 @@
                                 {{ f.line_number or '—' }}
                             </td>
                             <td style="font-size: 12px; color: var(--text-secondary);">
-                                {{ f.suggestion[:50] }}{% if f.suggestion|length > 50 %}...{% endif %}
+                                {{ f.suggestion[:80] }}{% if f.suggestion|length > 80 %}...{% endif %}
                             </td>
                         </tr>
                         {% endif %}
@@ -369,6 +408,10 @@
         {% endif %}
 
     </div>
+
+    <footer class="footer container">
+        JSIntel — JavaScript Intelligence Scanner
+    </footer>
 
     <script src="/static/js/app.js"></script>
 </body>

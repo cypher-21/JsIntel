@@ -88,9 +88,20 @@ class SinkDetector(BaseDetector):
     category = "dangerous_sink"
     base_risk = 7
 
+    # Library/framework signatures that indicate the match is within library code
+    _LIBRARY_MARKERS = (
+        "jQuery", "Sizzle", "* Copyright", "* Licensed", "@license",
+        "react-dom", "angular", "vue.js", "lodash", "underscore",
+        "backbone", "ember", "d3.js", "chart.js", "moment.js",
+    )
+
     def detect(self, content: str, source_url: str = "") -> list[Finding]:
         findings: list[Finding] = []
         seen: set[str] = set()  # (label, line_number)
+
+        # Pre-check: detect if file is likely a minified library
+        first_block = content[:2000]
+        is_likely_library = any(marker in first_block for marker in self._LIBRARY_MARKERS)
 
         for pattern, label, risk, suggestion in _SINK_PATTERNS:
             for match in pattern.finditer(content):
@@ -101,6 +112,16 @@ class SinkDetector(BaseDetector):
                 seen.add(dedup_key)
 
                 context = self._extract_context(content, line_num)
+
+                # Skip sinks inside library/framework code (reduces noise)
+                if is_likely_library and risk < 8:
+                    continue
+
+                # Skip .html() with no arguments (getter, not setter)
+                if label == ".html() setter":
+                    after_match = content[match.end():match.end() + 1]
+                    if after_match == ")":
+                        continue  # .html() with no args = getter
 
                 findings.append(Finding(
                     category=FindingCategory.SINK,

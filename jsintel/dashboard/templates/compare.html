@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan Comparison — JSIntel</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+    <header class="top-bar">
+        <a href="/" class="logo">
+            <span class="logo-icon">⟐</span>
+            <span>JS<strong>Intel</strong></span>
+        </a>
+        <nav class="nav-links">
+            <a href="/">Dashboard</a>
+        </nav>
+    </header>
+
+    <main class="container" style="padding-top: 30px;">
+        <!-- Header -->
+        <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header">
+                <h2 class="card-title">Scan Comparison</h2>
+            </div>
+            <div style="display: flex; gap: 20px; padding: 10px 0;">
+                <div style="flex: 1;">
+                    <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Scan A (Older)</span>
+                    <div style="font-family: var(--font-mono); font-size: 13px; margin-top: 4px;">
+                        <a href="/scan/{{ scan_a.id }}">{{ scan_a.id[:12] }}...</a>
+                        <span style="color: var(--text-muted); font-size: 11px; margin-left: 8px;">
+                            {{ scan_a.created_at[:16] if scan_a.created_at else '' }}
+                        </span>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; color: var(--text-muted);">→</div>
+                <div style="flex: 1;">
+                    <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Scan B (Newer)</span>
+                    <div style="font-family: var(--font-mono); font-size: 13px; margin-top: 4px;">
+                        <a href="/scan/{{ scan_b.id }}">{{ scan_b.id[:12] }}...</a>
+                        <span style="color: var(--text-muted); font-size: 11px; margin-left: 8px;">
+                            {{ scan_b.created_at[:16] if scan_b.created_at else '' }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div id="compare-summary" class="grid-3" style="margin-bottom: 18px;">
+            <div class="stat-card" style="border-left: 3px solid var(--accent-green);">
+                <div class="stat-value" id="new-count">—</div>
+                <div class="stat-label">New Findings</div>
+            </div>
+            <div class="stat-card" style="border-left: 3px solid var(--risk-critical);">
+                <div class="stat-value" id="fixed-count">—</div>
+                <div class="stat-label">Fixed Findings</div>
+            </div>
+            <div class="stat-card" style="border-left: 3px solid var(--text-muted);">
+                <div class="stat-value" id="persistent-count">—</div>
+                <div class="stat-label">Persistent</div>
+            </div>
+        </div>
+
+        <!-- New Findings -->
+        <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header">
+                <h3 class="card-title" style="color: var(--accent-green);">
+                    🆕 New Findings (in Scan B, not in Scan A)
+                </h3>
+            </div>
+            <div class="findings-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Risk</th>
+                            <th style="width: 130px;">Category</th>
+                            <th>Value</th>
+                            <th>Source</th>
+                        </tr>
+                    </thead>
+                    <tbody id="new-findings-body">
+                        <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Fixed Findings -->
+        <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header">
+                <h3 class="card-title" style="color: var(--risk-critical);">
+                    ✅ Fixed Findings (in Scan A, not in Scan B)
+                </h3>
+            </div>
+            <div class="findings-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Risk</th>
+                            <th style="width: 130px;">Category</th>
+                            <th>Value</th>
+                            <th>Source</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fixed-findings-body">
+                        <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function loadComparison() {
+            try {
+                const res = await fetch('/api/compare/{{ scan_a.id }}/{{ scan_b.id }}');
+                const data = await res.json();
+
+                document.getElementById('new-count').textContent = data.summary.new;
+                document.getElementById('fixed-count').textContent = data.summary.fixed;
+                document.getElementById('persistent-count').textContent = data.summary.persistent;
+
+                renderFindings('new-findings-body', data.new_findings);
+                renderFindings('fixed-findings-body', data.fixed_findings);
+            } catch (err) {
+                console.error('Comparison failed:', err);
+            }
+        }
+
+        function renderFindings(tbodyId, findings) {
+            const tbody = document.getElementById(tbodyId);
+            if (!findings || findings.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">None</td></tr>';
+                return;
+            }
+            tbody.innerHTML = findings.map(f => `
+                <tr>
+                    <td><span class="risk-badge ${f.risk_label}">${f.risk_label}</span></td>
+                    <td><span class="category-tag">${f.category.replace('_', ' ')}</span></td>
+                    <td style="font-size:12px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${f.value}">
+                        ${f.value.substring(0, 80)}${f.value.length > 80 ? '...' : ''}
+                    </td>
+                    <td style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">
+                        ${f.source_url ? f.source_url.split('/').pop().substring(0, 30) : '—'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        loadComparison();
+    </script>
+</body>
+</html>

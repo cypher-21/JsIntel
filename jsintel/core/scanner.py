@@ -37,15 +37,22 @@ from jsintel.db.queries import (
 )
 from jsintel.detectors.auth import AuthDetector
 from jsintel.detectors.base import BaseDetector
+from jsintel.detectors.cloud import CloudDetector
+from jsintel.detectors.cors import CorsDetector
+from jsintel.detectors.custom import CustomDetector
 from jsintel.detectors.debug import DebugDetector
+from jsintel.detectors.dependency import DependencyDetector
 from jsintel.detectors.endpoints import EndpointDetector
 from jsintel.detectors.frameworks import FrameworkDetector
 from jsintel.detectors.graphql import GraphqlDetector
 from jsintel.detectors.keywords import KeywordDetector
+from jsintel.detectors.prototype import PrototypePollutionDetector
 from jsintel.detectors.scoring import score_findings
 from jsintel.detectors.secrets import SecretDetector
 from jsintel.detectors.sinks import SinkDetector
 from jsintel.detectors.stringextractor import StringExtractorDetector
+from jsintel.detectors.subdomain import SubdomainDetector
+from jsintel.detectors.token import TokenSecurityDetector
 from jsintel.detectors.websocket import WebSocketDetector
 from jsintel.utils.dedup import deduplicate
 
@@ -67,6 +74,13 @@ def get_default_detectors() -> list[BaseDetector]:
         DebugDetector(),
         FrameworkDetector(),
         AuthDetector(),
+        CorsDetector(),
+        PrototypePollutionDetector(),
+        CloudDetector(),
+        SubdomainDetector(),
+        TokenSecurityDetector(),
+        DependencyDetector(),
+        CustomDetector(),  # runs last — user-defined patterns
     ]
 
 

@@ -30,6 +30,9 @@
                     Back to Scan
                 </a>
                 {% endif %}
+                <button class="btn btn-ghost btn-sm" id="copy-md-btn" data-finding-id="{{ finding.id }}">📋 Copy as
+                    Markdown</button>
+                <button class="theme-toggle" id="theme-toggle" title="Toggle light/dark theme">☀️</button>
             </nav>
         </div>
     </header>
@@ -70,7 +73,17 @@
                     <!-- Context Tab -->
                     <div class="tab-content active" data-group="detail" id="tab-context">
                         {% if finding.context %}
-                        <div class="code-context">{{ finding.context }}</div>
+                        <div style="display: flex; justify-content: flex-end; margin-bottom: 6px;">
+                            <button class="btn btn-ghost btn-sm" id="copy-code-btn" title="Copy code context">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                </svg>
+                                Copy Code
+                            </button>
+                        </div>
+                        <div class="code-context" id="code-context-block">{{ finding.context }}</div>
                         {% else %}
                         <p style="color: var(--text-muted); font-size: 13px;">No code context available for this
                             finding.</p>
@@ -169,8 +182,8 @@
                                 style="font-size: 14px; padding: 6px 14px;">
                                 {{ finding.risk_score }}
                             </span>
-                            <span
-                                style="font-size: 14px; font-weight: 700; color: var(--risk-{{ finding.risk_label.value }});">
+                            <span class="risk-color-text {{ finding.risk_label.value }}"
+                                style="font-size: 14px; font-weight: 700;">
                                 {{ finding.risk_label.value | upper }}
                             </span>
                         </div>
@@ -200,6 +213,10 @@
         </div>
 
     </div>
+
+    <footer class="footer container">
+        JSIntel — JavaScript Intelligence Scanner
+    </footer>
 
     <script src="/static/js/app.js"></script>
 </body>

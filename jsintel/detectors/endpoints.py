@@ -176,12 +176,26 @@ class EndpointDetector(BaseDetector):
         lower = value.lower()
         noise_extensions = {
             ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff",
-            ".woff2", ".ttf", ".eot", ".css", ".map", ".js",
+            ".woff2", ".ttf", ".eot", ".css", ".map", ".js", ".mjs",
+            ".cjs", ".ts", ".tsx", ".jsx", ".less", ".scss", ".sass",
+            ".mp3", ".mp4", ".webp", ".avif", ".webm", ".pdf",
         }
         noise_domains = {
             "fonts.googleapis.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com",
             "unpkg.com", "fonts.gstatic.com", "www.w3.org",
             "schema.org", "xmlns", "mozilla.org",
+            # Social/analytics SDKs
+            "www.google-analytics.com", "www.googletagmanager.com",
+            "connect.facebook.net", "platform.twitter.com",
+            "www.google.com/recaptcha", "js.stripe.com",
+            "apis.google.com", "www.gstatic.com",
+            "cdn.segment.com", "cdn.optimizely.com",
+            "cdn.amplitude.com", "cdn.mxpnl.com",
+            # Apple/Microsoft
+            "appleid.cdn-apple.com", "ajax.aspnetcdn.com",
+            "ajax.googleapis.com", "code.jquery.com",
+            # Build markers
+            "webpack:", "//# source",
         }
         if any(lower.endswith(ext) for ext in noise_extensions):
             return True
@@ -191,5 +205,19 @@ class EndpointDetector(BaseDetector):
             return True
         # Skip very short relative paths that are likely noise
         if value.startswith("/") and len(value) < 4:
+            return True
+        # Skip single-segment API paths without specificity (e.g., "/api")
+        if value.startswith("/") and "/" not in value[1:]:
+            return True
+        # Skip webpack build artifact URLs
+        if any(marker in lower for marker in (
+            "webpack", "__webpack", "hot-update", "chunk.",
+            "vendors~", "runtime~", "node_modules",
+        )):
+            return True
+        # Skip common SPA framework routes that are UI paths, not APIs
+        spa_routes = {"/home", "/about", "/contact", "/help", "/faq", "/terms", "/privacy"}
+        path_lower = value.lower().rstrip("/")
+        if path_lower in spa_routes:
             return True
         return False

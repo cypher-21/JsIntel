@@ -180,8 +180,23 @@ class SecretDetector(BaseDetector):
             "undefined", "null", "true", "false", "none", "empty",
             "your_api_key", "your_token", "replace_me", "xxx",
             "placeholder", "example", "test", "demo", "sample",
+            "changeme", "password", "secret", "default", "fixme",
         }
         if lower in placeholders:
+            return True
+        # Placeholder prefixes — YOUR_API_KEY_HERE, INSERT_TOKEN_HERE, etc.
+        placeholder_prefixes = (
+            "your_", "replace_", "insert_", "enter_", "change_",
+            "add_", "put_", "set_", "todo_", "fixme_", "xxx",
+        )
+        if any(lower.startswith(p) for p in placeholder_prefixes):
+            return True
+        # Placeholder suffixes
+        placeholder_suffixes = (
+            "_here", "_placeholder", "_example", "_test",
+            "_sample", "_demo", "_fake", "_mock",
+        )
+        if any(lower.endswith(s) for s in placeholder_suffixes):
             return True
         # All same character
         if len(set(value)) <= 2:
@@ -189,4 +204,25 @@ class SecretDetector(BaseDetector):
         # Very short hex that's likely a color
         if re.match(r"^[0-9a-fA-F]{6}$", value):
             return True
+        # All lowercase alphabetic — likely a variable name, not a secret
+        if re.match(r"^[a-z_]+$", value) and len(value) < 32:
+            return True
+        # Common version strings, package names
+        if re.match(r"^\d+\.\d+\.\d+", value):
+            return True
+        # Repeated placeholder patterns
+        if re.match(r"^(x{4,}|X{4,}|0{8,}|1{8,}|test|demo|sample)", lower):
+            return True
+        # CSS property values (e.g. "10px", "1.5em", "100%", "#fff")
+        if re.match(r"^(\d+\.?\d*(px|em|rem|vh|vw|%|pt|cm|mm|in))$", value):
+            return True
+        # Data URIs
+        if lower.startswith("data:"):
+            return True
+        # Low entropy — likely not a real secret (using entropy module)
+        from jsintel.detectors.entropy import shannon_entropy
+        clean = value.strip().strip("'\"`,; ")
+        if len(clean) >= 8 and shannon_entropy(clean) < 2.5:
+            return True
         return False
+

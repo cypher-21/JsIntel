@@ -1,0 +1,51 @@
+# Custom Signatures for JSIntel
+# Add your own regex patterns to extend detection.
+# Format:
+#   - name: Descriptive name
+#     category: secret | endpoint | dangerous_sink | sensitive_keyword | auth | debug_info
+#     pattern: "regex pattern (Python re syntax)"
+#     risk_score: 1-10
+#     suggestion: "What to do about this finding"
+
+signatures:
+  # Example: Detect Slack webhooks
+  - name: Slack Webhook URL
+    category: secret
+    pattern: "https://hooks\\.slack\\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[a-zA-Z0-9]+"
+    risk_score: 9
+    suggestion: "Slack webhook URL exposed — revoke and regenerate in Slack admin"
+
+  # Example: Detect Telegram bot tokens
+  - name: Telegram Bot Token
+    category: secret
+    pattern: "\\b\\d{8,10}:[A-Za-z0-9_-]{35}\\b"
+    risk_score: 9
+    suggestion: "Telegram bot token exposed — revoke via @BotFather"
+
+  # Example: Detect SendGrid API keys
+  - name: SendGrid API Key
+    category: secret
+    pattern: "SG\\.[a-zA-Z0-9_-]{22}\\.[a-zA-Z0-9_-]{43}"
+    risk_score: 9
+    suggestion: "SendGrid API key exposed — rotate immediately"
+
+  # Example: Detect Twilio credentials
+  - name: Twilio Account SID
+    category: secret
+    pattern: "AC[a-f0-9]{32}"
+    risk_score: 8
+    suggestion: "Twilio Account SID exposed — review access permissions"
+
+  # Example: Detect internal API paths
+  - name: Internal API Path
+    category: endpoint
+    pattern: "/internal/api/v\\d+/[a-zA-Z]+"
+    risk_score: 7
+    suggestion: "Internal API endpoint found — verify access controls"
+
+  # Example: Detect hardcoded emails
+  - name: Hardcoded Email Address
+    category: sensitive_keyword
+    pattern: "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.(com|org|net|io|dev)"
+    risk_score: 3
+    suggestion: "Email address found in source — may indicate developer contact or config"

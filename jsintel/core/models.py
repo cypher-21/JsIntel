@@ -29,6 +29,12 @@ class FindingCategory(str, Enum):
     ADMIN = "admin_reference"
     FRAMEWORK = "framework"
     AUTH = "auth"
+    CORS = "cors"
+    CLOUD = "cloud_resource"
+    PROTOTYPE_POLLUTION = "prototype_pollution"
+    SUBDOMAIN = "subdomain"
+    TOKEN_SECURITY = "token_security"
+    DEPENDENCY = "dependency"
 
 
 class RiskLevel(str, Enum):

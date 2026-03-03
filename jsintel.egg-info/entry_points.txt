@@ -1,2 +1,0 @@
-[console_scripts]
-jsintel = jsintel.cli:app

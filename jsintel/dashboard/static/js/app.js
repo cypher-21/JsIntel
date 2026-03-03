@@ -42,7 +42,34 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clearUrlsBtn) {
         clearUrlsBtn.addEventListener('click', () => {
             const textarea = document.getElementById('url-textarea');
-            if (textarea) { textarea.value = ''; textarea.focus(); }
+            if (textarea) { textarea.value = ''; textarea.focus(); updateUrlCounter(); }
+        });
+    }
+
+    // ========== URL Counter ==========
+    function updateUrlCounter() {
+        const textarea = document.getElementById('url-textarea');
+        const counter = document.getElementById('url-counter');
+        if (!textarea || !counter) return;
+        const urls = textarea.value.split('\n').map(u => u.trim()).filter(u => u && !u.startsWith('#'));
+        const count = urls.length;
+        counter.textContent = count === 0 ? '0 URLs' : count === 1 ? '1 URL' : `${count} URLs`;
+        counter.classList.toggle('has-urls', count > 0);
+    }
+
+    const urlTextarea = document.getElementById('url-textarea');
+    if (urlTextarea) {
+        urlTextarea.addEventListener('input', updateUrlCounter);
+        urlTextarea.addEventListener('paste', () => setTimeout(updateUrlCounter, 50));
+        updateUrlCounter();
+
+        // Ctrl+Enter to submit
+        urlTextarea.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                const form = document.getElementById('scan-form');
+                if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
         });
     }
 
@@ -173,14 +200,19 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ========== Source Filter State ==========
+    let activeSourceFilter = '';
+
     function applyFilters() {
         const search = (document.getElementById('search-input')?.value || '').toLowerCase();
         const category = document.getElementById('filter-category')?.value || '';
         const risk = document.getElementById('filter-risk')?.value || '';
-        const rows = document.querySelectorAll('.data-table tbody tr');
+        const findingsTable = document.getElementById('findings-table');
+        const rows = findingsTable ? findingsTable.querySelectorAll('tbody tr') : document.querySelectorAll('.data-table tbody tr[data-href]');
         let visible = 0;
 
         rows.forEach(row => {
+            if (!row.dataset.href) return;
             let show = true;
             const rowText = row.textContent.toLowerCase();
 
@@ -193,6 +225,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cell = row.querySelector('[data-risk]');
                 if (cell && cell.dataset.risk !== risk) show = false;
             }
+            if (activeSourceFilter) {
+                if (row.dataset.source !== activeSourceFilter) show = false;
+            }
 
             row.style.display = show ? '' : 'none';
             if (show) visible++;
@@ -200,6 +235,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const countEl = document.getElementById('filter-count');
         if (countEl) countEl.textContent = `${visible} findings`;
+    }
+
+    // ========== Source Row Click -> Filter Findings ==========
+    document.querySelectorAll('.source-row[data-source-filter]').forEach(row => {
+        row.addEventListener('click', (e) => {
+            if (e.target.closest('.copy-value-btn')) return;
+            const sourceUrl = row.dataset.sourceFilter;
+
+            // Toggle: if already active, clear
+            if (activeSourceFilter === sourceUrl) {
+                clearSourceFilter();
+                return;
+            }
+
+            // Set active source
+            activeSourceFilter = sourceUrl;
+
+            // Highlight active row
+            document.querySelectorAll('.source-row').forEach(r => r.classList.remove('active'));
+            row.classList.add('active');
+
+            // Show filter indicator
+            const filterBar = document.getElementById('source-filter-bar');
+            const filterName = document.getElementById('source-filter-name');
+            if (filterBar && filterName) {
+                filterName.textContent = sourceUrl;
+                filterName.title = sourceUrl;
+                filterBar.style.display = 'flex';
+            }
+
+            // Apply filters and scroll to findings
+            applyFilters();
+            const findingsCard = document.getElementById('findings-table')?.closest('.card');
+            if (findingsCard) {
+                findingsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+
+    // Clear source filter
+    function clearSourceFilter() {
+        activeSourceFilter = '';
+        document.querySelectorAll('.source-row').forEach(r => r.classList.remove('active'));
+        const filterBar = document.getElementById('source-filter-bar');
+        if (filterBar) filterBar.style.display = 'none';
+        applyFilters();
+    }
+
+    const clearSourceBtn = document.getElementById('clear-source-filter');
+    if (clearSourceBtn) {
+        clearSourceBtn.addEventListener('click', clearSourceFilter);
     }
 
     // ========== Delete Scan ==========
@@ -278,11 +364,50 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.code-context').forEach(block => {
         const raw = block.textContent;
         const lines = raw.split('\n').map(line => {
-            if (line.trimStart().startsWith('>')) return `<span class="hl">${escapeHtml(line)}</span>`;
-            return escapeHtml(line);
+            const isHighlighted = line.trimStart().startsWith('>');
+            const escaped = escapeHtml(line);
+            if (isHighlighted) {
+                return `<span class="hl">${escaped}</span>`;
+            }
+            return escaped;
         });
         block.innerHTML = lines.join('\n');
     });
+
+    // ========== Copy Value Buttons (inline in tables) ==========
+    document.querySelectorAll('.copy-value-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const text = btn.getAttribute('data-copy');
+            try {
+                await navigator.clipboard.writeText(text);
+                btn.classList.add('copied');
+                const origHTML = btn.innerHTML;
+                btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+                setTimeout(() => {
+                    btn.innerHTML = origHTML;
+                    btn.classList.remove('copied');
+                }, 1500);
+            } catch { /* ignore */ }
+        });
+    });
+
+    // ========== Copy Code Context Button ==========
+    const copyCodeBtn = document.getElementById('copy-code-btn');
+    const codeBlock = document.getElementById('code-context-block');
+    if (copyCodeBtn && codeBlock) {
+        copyCodeBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(codeBlock.textContent);
+                const origText = copyCodeBtn.textContent.trim();
+                copyCodeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+                setTimeout(() => {
+                    copyCodeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Code`;
+                }, 1500);
+            } catch { /* ignore */ }
+        });
+    }
 
     // ========== Tabs ==========
     document.querySelectorAll('.tab').forEach(tab => {
@@ -319,6 +444,92 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ========== Initial filter count ==========
     applyFilters();
+
+    // ========== Theme Toggle ==========
+    const savedTheme = localStorage.getItem('jsintel-theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    const themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+        themeToggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+        themeToggle.addEventListener('click', () => {
+            const current = document.documentElement.getAttribute('data-theme') || 'dark';
+            const next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('jsintel-theme', next);
+            themeToggle.textContent = next === 'dark' ? '☀️' : '🌙';
+        });
+    }
+
+    // ========== Keyboard Navigation ==========
+    let kbFocusIndex = -1;
+    const getVisibleRows = () => {
+        const table = document.querySelector('.findings-table-scroll tbody, .data-table tbody');
+        if (!table) return [];
+        return Array.from(table.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
+    };
+
+    const setKbFocus = (index) => {
+        const rows = getVisibleRows();
+        if (rows.length === 0) return;
+
+        // Remove old focus
+        rows.forEach(r => r.classList.remove('kb-focus'));
+
+        // Clamp index
+        kbFocusIndex = Math.max(0, Math.min(rows.length - 1, index));
+        const row = rows[kbFocusIndex];
+        row.classList.add('kb-focus');
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    document.addEventListener('keydown', (e) => {
+        // Don't hijack when typing in inputs
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+        const rows = getVisibleRows();
+        if (rows.length === 0) return;
+
+        switch (e.key) {
+            case 'j': // Next row
+                e.preventDefault();
+                setKbFocus(kbFocusIndex + 1);
+                break;
+            case 'k': // Previous row
+                e.preventDefault();
+                setKbFocus(kbFocusIndex - 1);
+                break;
+            case 'Enter': // Open finding
+                if (kbFocusIndex >= 0 && kbFocusIndex < rows.length) {
+                    const link = rows[kbFocusIndex].querySelector('a[href]');
+                    const href = rows[kbFocusIndex].dataset.href;
+                    if (link) link.click();
+                    else if (href) window.location.href = href;
+                }
+                break;
+            case 'Escape': // Go back
+                if (window.history.length > 1) window.history.back();
+                break;
+        }
+    });
+
+    // ========== Copy as Markdown ==========
+    const copyMdBtn = document.getElementById('copy-md-btn');
+    if (copyMdBtn) {
+        copyMdBtn.addEventListener('click', async () => {
+            const findingId = copyMdBtn.dataset.findingId;
+            if (!findingId) return;
+            try {
+                const res = await fetch(`/api/findings/${findingId}/markdown`);
+                const data = await res.json();
+                await navigator.clipboard.writeText(data.markdown);
+                copyMdBtn.textContent = '✓ Copied';
+                setTimeout(() => { copyMdBtn.textContent = '📋 Copy as Markdown'; }, 2000);
+            } catch (err) {
+                showToast('Copy failed', 'error');
+            }
+        });
+    }
 
     // ========== Utility ==========
     function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
