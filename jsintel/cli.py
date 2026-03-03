@@ -39,9 +39,9 @@ console = Console()
 def _banner() -> None:
     """Print the JSIntel banner."""
     banner_text = Text()
-    banner_text.append("  ╦╔═╗╦╔╗╔╔╦╗╔═╗╦  \n", style="bold cyan")
-    banner_text.append("  ║╚═╗║║║║ ║ ║╣ ║  \n", style="bold cyan")
-    banner_text.append("  ╚╝╚═╝╩╝╚╝ ╩ ╚═╝╩═╝\n", style="bold cyan")
+    banner_text.append("  ╦ ╔═╗ ╦ ╔╗╔ ╔╦╗ ╔═╗ ╦  \n", style="bold cyan")
+    banner_text.append("  ║ ╚═╗ ║ ║║║  ║  ║╣  ║  \n", style="bold cyan")
+    banner_text.append(" ═╝ ╚═╝ ╩ ╝╚╝  ╩  ╚═╝ ╩═╝\n", style="bold cyan")
     banner_text.append(f"  v{__version__} — JS Intelligence Engine", style="dim")
     console.print(Panel(banner_text, border_style="cyan", expand=False))
 
